@@ -11,14 +11,14 @@ const PERMISSION_NAMES = {
   ModerateMembers: 'Exclure temporairement des membres',
 };
 
-export function buildPanel(guild, settings, { raidActive = false } = {}) {
+export function buildPanel(guild, settings, { raidActive = false, saveFailed = false } = {}) {
   const ids = Object.keys(MODULES);
   const online = ids.filter((id) => settings.modules[id]).length;
 
   const embed = new EmbedBuilder()
     .setTitle('🔐 Panneau de sécurité')
     .setColor(online === ids.length ? 0x2ecc71 : online ? 0xf1c40f : 0xe74c3c)
-    .setDescription(`**${online}/${ids.length}** protections en ligne${raidActive ? '\n🚨 **Mode raid en cours**' : ''}`)
+    .setDescription(`**${online}/${ids.length}** protections en ligne${raidActive ? '\n🚨 **Mode raid en cours**' : ''}${saveFailed ? '\n⚠️ **Réglages pas encore sauvegardés** (base de données injoignable)' : ''}`)
     .addFields(ids.map((id) => {
       const mod = MODULES[id];
       const missing = guild.members.me.permissions.missing(new PermissionsBitField(mod.permissions));

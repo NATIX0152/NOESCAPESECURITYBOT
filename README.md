@@ -32,7 +32,7 @@ Le bot ne protège le serveur que tant que ce programme tourne : pour du 24h/24,
 | `/whitelist ajouter/retirer/liste` | Membres ignorés par toutes les protections (modifiable par le propriétaire seulement) |
 | `/insulte ajouter/retirer/liste` | Mots bloqués en plus de la liste de base |
 
-Au départ, tout est **hors ligne**. Les réglages sont gardés dans `data/guilds.json`.
+Au départ, tout est **hors ligne**. Les réglages sont gardés dans `data/guilds.json`, ou dans PostgreSQL si `DATABASE_URL` est défini.
 
 ## Protections
 
@@ -54,3 +54,14 @@ Au départ, tout est **hors ligne**. Les réglages sont gardés dans `data/guild
 Les seuils, les domaines autorisés et la liste d'insultes de base se règlent dans `src/config.js`.
 
 Tests : `npm test`
+
+## Hébergement gratuit (Render + Neon)
+
+1. Sur [Neon](https://neon.com), crée un projet et copie sa **connection string** (`postgresql://...`).
+2. Sur Render : **New > Web Service**, instance **Free**, langage **Node**, build `npm install`, start `npm start`.
+3. Variables d'environnement : `DISCORD_TOKEN` et `DATABASE_URL` (la connection string). Ne définis pas `PORT`, Render s'en charge.
+4. Sur [UptimeRobot](https://uptimerobot.com), crée un moniteur HTTP toutes les 5 minutes vers l'adresse `https://....onrender.com/` :
+   sans visite pendant 15 minutes, Render endort le bot.
+
+La page `/` répond 200 si le bot est connecté à Discord, 503 sinon. Sans `DATABASE_URL`, les réglages sont gardés dans `data/guilds.json`.
+Render offre 750 heures gratuites par mois, partagées entre les services gratuits du même espace : juste assez pour un seul bot 24h/24.

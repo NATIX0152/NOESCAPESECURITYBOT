@@ -4,7 +4,8 @@ import { commands, InteractionHandler } from './commands.js';
 import { AntiNuke } from './modules/antinuke.js';
 import { AntiRaid } from './modules/antiraid.js';
 import { MessageGuard } from './modules/messages.js';
-import { Store } from './store.js';
+import { FileBackend, PostgresBackend, Store } from './store.js';
+import { startWebServer } from './web.js';
 
 const root = (file) => fileURLToPath(new URL(`../${file}`, import.meta.url));
 
@@ -29,7 +30,21 @@ const client = new Client({
   partials: [Partials.Message], // pour voir les modifications d'anciens messages
 });
 
-const store = new Store(root('data/guilds.json'));
+const { DATABASE_URL, PORT } = process.env;
+if (PORT) startWebServer(Number(PORT), () => client.isReady());
+
+if (PORT && !DATABASE_URL) {
+  console.warn('⚠️ DATABASE_URL absent : sur un hébergement gratuit, les réglages seront perdus à chaque redémarrage.');
+}
+let store;
+try {
+  store = await Store.open(DATABASE_URL ? new PostgresBackend(DATABASE_URL) : new FileBackend(root('data/guilds.json')));
+} catch (error) {
+  // Démarrer avec des réglages vides laisserait croire que tout est hors ligne.
+  console.error('Lecture des réglages impossible (vérifie DATABASE_URL) :', error.message);
+  process.exit(1);
+}
+
 const antiRaid = new AntiRaid(store);
 const antiNuke = new AntiNuke(store);
 const messages = new MessageGuard(store);
@@ -56,6 +71,17 @@ on(Events.ClientReady, async () => {
   await client.application.commands.set(commands);
   console.log('Commandes enregistrées.');
 });
+
+let stopping = false;
+for (const signal of ['SIGTERM', 'SIGINT']) {
+  process.on(signal, async () => {
+    if (stopping) return;
+    stopping = true;
+    await client.destroy();
+    await store.close();
+    process.exit(0);
+  });
+}
 client.on(Events.Error, (error) => console.error('[client]', error));
 
 try {

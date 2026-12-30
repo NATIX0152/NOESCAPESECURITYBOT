@@ -10,13 +10,14 @@ import { hasInsult, hasLink } from '../src/detection.js';
 import { AntiNuke } from '../src/modules/antinuke.js';
 import { AntiRaid } from '../src/modules/antiraid.js';
 import { MessageGuard } from '../src/modules/messages.js';
-import { Store } from '../src/store.js';
+import { FileBackend, PostgresBackend, Store } from '../src/store.js';
+import { startWebServer } from '../src/web.js';
 
 console.log = () => {};
 
 function setup(...on) {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bot-')), 'data', 'g.json');
-  const store = new Store(file);
+  const store = new Store(new FileBackend(file), {});
   store.update('g', (s) => on.forEach((id) => { s.modules[id] = true; }));
   const calls = [];
   const members = {};
@@ -73,10 +74,11 @@ test('liens', () => {
   }
 });
 
-test('état conservé après redémarrage', () => {
+test('état conservé après redémarrage', async () => {
   const { store, file } = setup('antispam');
   assert.equal(store.isOn('g', 'antispam'), true);
-  const again = new Store(file);
+  await store.close();
+  const again = await Store.open(new FileBackend(file));
   assert.equal(again.isOn('g', 'antispam'), true);
   assert.equal(again.isOn('g', 'antiraid'), false);
 });
@@ -161,4 +163,48 @@ test('panneau : affiche et change l’état, avec contrôle des droits', async (
   await click('owner', 'set:all:on');
   assert.ok(Object.values(store.get('g').modules).every(Boolean));
   assert.equal(commands.length, 4);
+});
+
+test('PostgreSQL : état conservé après redémarrage', { skip: !process.env.TEST_DATABASE_URL }, async () => {
+  const open = () => Store.open(new PostgresBackend(process.env.TEST_DATABASE_URL));
+  const id = `test-${Date.now()}`;
+  const first = await open();
+  first.update(id, (s) => { s.modules.antispam = true; });
+  first.update(id, (s) => { s.whitelist.push('42'); });
+  await first.close();
+  const second = await open();
+  assert.equal(second.isOn(id, 'antispam'), true);
+  assert.deepEqual(second.get(id).whitelist, ['42']);
+  await second.backend.pool.query('DELETE FROM guild_settings WHERE guild_id = $1', [id]);
+  await second.close();
+});
+
+test('sauvegarde en échec : réglage appliqué, puis enregistré au nouvel essai', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  let down = true;
+  const saved = {};
+  const store = new Store({
+    save: async (id, s) => { if (down) throw new Error('panne'); saved[id] = s; },
+    close: async () => {},
+  }, {});
+  store.update('g', (s) => { s.modules.antilink = true; });
+  await store.flush();
+  assert.equal(store.isOn('g', 'antilink'), true);
+  assert.equal(store.saveFailed, true);
+  down = false;
+  await store.close();
+  assert.equal(saved.g.modules.antilink, true);
+  assert.equal(store.saveFailed, false);
+});
+
+test('page web : 503 si déconnecté, 200 si connecté', async () => {
+  let connected = false;
+  const server = startWebServer(0, () => connected);
+  await new Promise((resolve) => { server.once('listening', resolve); });
+  const status = async (url) => (await fetch(`http://127.0.0.1:${server.address().port}${url}`)).status;
+  assert.equal(await status('/'), 503);
+  assert.equal(await status('/healthz'), 200);
+  connected = true;
+  assert.equal(await status('/'), 200);
+  server.close();
 });

@@ -37,7 +37,9 @@ export class InteractionHandler {
   }
 
   panel(guild) {
-    return buildPanel(guild, this.store.get(guild.id), { raidActive: this.antiRaid.isLocked(guild.id) });
+    return buildPanel(guild, this.store.get(guild.id), {
+      raidActive: this.antiRaid.isLocked(guild.id), saveFailed: this.store.saveFailed,
+    });
   }
 
   async handle(interaction) {
