@@ -1,0 +1,18 @@
+{
+  "name": "noescapesecuritybot",
+  "version": "1.0.0",
+  "description": "Bot Discord de sécurité : anti-raid, anti-nuke, anti-spam, anti-lien, anti-insulte",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20.12"
+  },
+  "dependencies": {
+    "discord.js": "^14.29.0"
+  }
+}
