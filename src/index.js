@@ -5,7 +5,7 @@ import { AntiNuke } from './modules/antinuke.js';
 import { AntiRaid } from './modules/antiraid.js';
 import { MessageGuard } from './modules/messages.js';
 import { FileBackend, PostgresBackend, Store } from './store.js';
-import { startWebServer } from './web.js';
+import { startKeepAlive, startWebServer } from './web.js';
 
 const root = (file) => fileURLToPath(new URL(`../${file}`, import.meta.url));
 
@@ -30,8 +30,10 @@ const client = new Client({
   partials: [Partials.Message], // pour voir les modifications d'anciens messages
 });
 
-const { DATABASE_URL, PORT } = process.env;
+const { DATABASE_URL, PORT, RENDER_EXTERNAL_URL } = process.env;
 if (PORT) startWebServer(Number(PORT), () => client.isReady());
+// Adresse publique fournie automatiquement par Render aux Web Services.
+if (PORT && RENDER_EXTERNAL_URL) startKeepAlive(RENDER_EXTERNAL_URL);
 
 if (PORT && !DATABASE_URL) {
   console.warn('⚠️ DATABASE_URL absent : sur un hébergement gratuit, les réglages seront perdus à chaque redémarrage.');

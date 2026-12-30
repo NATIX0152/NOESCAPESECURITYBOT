@@ -60,8 +60,10 @@ Tests : `npm test`
 1. Sur [Neon](https://neon.com), crée un projet et copie sa **connection string** (`postgresql://...`).
 2. Sur Render : **New > Web Service**, instance **Free**, langage **Node**, build `npm install`, start `npm start`.
 3. Variables d'environnement : `DISCORD_TOKEN` et `DATABASE_URL` (la connection string). Ne définis pas `PORT`, Render s'en charge.
-4. Sur [UptimeRobot](https://uptimerobot.com), crée un moniteur HTTP toutes les 5 minutes vers l'adresse `https://....onrender.com/` :
-   sans visite pendant 15 minutes, Render endort le bot.
+
+Anti-veille : Render endort un service gratuit après 15 minutes sans visite, donc le bot visite sa propre page toutes
+les 5 minutes. S'il est arrêté, il ne peut pas se réveiller lui-même : un moniteur [UptimeRobot](https://uptimerobot.com)
+vers `https://....onrender.com/` est un complément utile.
 
 La page `/` répond 200 si le bot est connecté à Discord, 503 sinon. Sans `DATABASE_URL`, les réglages sont gardés dans `data/guilds.json`.
 Render offre 750 heures gratuites par mois, partagées entre les services gratuits du même espace : juste assez pour un seul bot 24h/24.

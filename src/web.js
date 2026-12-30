@@ -19,3 +19,21 @@ export function startWebServer(port, isConnected) {
   server.listen(port, '0.0.0.0', () => console.log(`Page web sur le port ${server.address().port}`));
   return server;
 }
+
+/**
+ * Anti-veille : le bot visite sa propre adresse publique, car Render endort un
+ * service gratuit après 15 minutes sans visite.
+ */
+export function startKeepAlive(url, intervalMs = 5 * 60_000) {
+  const target = new URL('/healthz', url);
+  console.log('Anti-veille actif.');
+  return setInterval(async () => {
+    try {
+      const res = await fetch(target, { signal: AbortSignal.timeout(30_000) });
+      await res.arrayBuffer();
+      if (!res.ok) console.warn(`[anti-veille] réponse ${res.status}`);
+    } catch (error) {
+      console.warn('[anti-veille]', error.message);
+    }
+  }, intervalMs).unref();
+}

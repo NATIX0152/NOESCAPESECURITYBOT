@@ -11,7 +11,7 @@ import { AntiNuke } from '../src/modules/antinuke.js';
 import { AntiRaid } from '../src/modules/antiraid.js';
 import { MessageGuard } from '../src/modules/messages.js';
 import { FileBackend, PostgresBackend, Store } from '../src/store.js';
-import { startWebServer } from '../src/web.js';
+import { startKeepAlive, startWebServer } from '../src/web.js';
 
 console.log = () => {};
 
@@ -207,4 +207,20 @@ test('page web : 503 si déconnecté, 200 si connecté', async () => {
   connected = true;
   assert.equal(await status('/'), 200);
   server.close();
+});
+
+test('anti-veille : visite régulièrement la page, même après une erreur', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const visited = [];
+  await new Promise((resolve) => {
+    t.mock.method(globalThis, 'fetch', async (url) => {
+      visited.push(String(url));
+      if (visited.length === 1) throw new Error('panne');
+      resolve();
+      return new Response('ok');
+    });
+    const timer = startKeepAlive('https://bot.onrender.com', 10).ref();
+    t.after(() => clearInterval(timer));
+  });
+  assert.deepEqual(visited.slice(0, 2), Array(2).fill('https://bot.onrender.com/healthz'));
 });
